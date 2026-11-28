@@ -1,152 +1,74 @@
 # Vibecoding Skill Pack
 
-> Production-ready Claude Code skill pack for industrial-scale agentic vibecoding. Generates structured prompt sequences for AI coding assistants (Cursor, Lovable, Claude Code, Devin, Copilot Workspace), with an Anti-Pattern Registry of 38 failure modes integrated by design.
+**Your coding agent says the change is done. What would convince the person reviewing it?**
 
-[![License: MIT](https://img.shields.io/badge/License-MIT-yellow.svg)](LICENSE) [![Claude Code Skills](https://img.shields.io/badge/Claude%20Code-compatible-blue.svg)](https://docs.claude.com/en/docs/claude-code/skills)
+Four Claude Code skills take one feature from a request to a technical brief, build prompts, and a delivery audit. The skills are reusable Markdown instructions. Start with a local demo where an orders page passes a code check while showing an error in the browser.
 
-## Why this exists
+[Try the demo](#try-a-check-that-can-fail) · [Use it on one change](examples/04-first-change/README.md) · [Install the pack](INSTALL.md) · [Copy the review template](templates/delivery-evidence.md)
 
-Anyone who has tried to vibecode a real product with an AI coding assistant knows the failure modes: the orchestrator runs in circles collecting ideas without scope, the cache layer silently fails on writes, parallel runs corrupt state, the agent's own brand appears in its own competitive analysis, the UI exposes JSON to end users. These are not stylistic problems, they are architectural failures that repeat across projects because nobody wrote them down as preventable.
+<p align="center">
+  <img src="assets/hero.png" width="880" alt="Write the brief, build the change, run code and browser checks, then audit the delivery claim.">
+</p>
 
-This pack writes them down. The `vibecoding-engineer` skill at the heart of the pack generates production-ready prompt sequences for AI coding assistants, where every prompt declares which failure modes it prevents by design and which test gates verify the prevention. The result is a build flow that converges on production-quality code rather than diverging into rework loops.
+## Try a check that can fail
 
-The pack is the public release of a toolkit built and used on real work: client engagements on agentic AI and automation, and the products I run myself. The Failure Mode Registry was catalogued from actual post-mortems, not from a list of good intentions, and is published here as a canonical reference for the community.
+The demo has an orders page that returns HTTP 200 and displays an error. The changed-code check passes. The browser check catches the error when it visits the page. Take the orders page out of the route list and the browser check turns green with the same bug still present.
 
-## What is inside the pack
-
-```
-vibecoding-skill-pack/
-├── .claude/
-│   ├── skills/
-│   │   ├── vibecoding-engineer/       # main skill, generates prompt sequences
-│   │   ├── engineering-brief/         # Mandatory upstream: tech brief before prompts
-│   │   ├── codebase-onboarding/       # Conditional: only if extending existing repo
-│   │   └── delivery-readiness-audit/  # Mandatory downstream: READY / CODE-COMPLETE-RUNTIME-UNVERIFIED / INCOMPLETE
-│   └── rules/
-│       ├── skill-chaining.md          # governance of skill chains (M/C/R)
-│       ├── skill-design-invariants.md # 10 invariants every skill must respect
-│       └── mechanical-gates-over-advisory.md  # why a rule without a gate is not a rule
-├── examples/
-│   ├── 01-orchestrator-prompt/        # full prompt example for an agentic orchestrator
-│   ├── 02-feature-prompt-with-fm-coverage/  # feature prompt with FM-XX coverage
-│   └── 03-mechanical-verification/   # runnable code checks + browser checks
-├── INSTALL.md                         # drop-in install instructions
-├── LICENSE                            # MIT
-└── README.md                          # this file
-```
-
-## Quick start
-
-### 1. Install into your Claude Code project
+Run both cases in a local fixture with Git, Node.js 20 or later, npm and Chromium. Setup downloads the tools and browser. The runs use localhost and call no model.
 
 ```bash
 git clone https://github.com/danilolapegna/vibecoding-skill-pack.git
-cd your-project
-mkdir -p .claude
-cp -R ../vibecoding-skill-pack/.claude/. ./.claude/
+cd vibecoding-skill-pack/examples/03-mechanical-verification
+npm ci --ignore-scripts
+npx playwright install chromium
+node run.mjs broken
+node run.mjs omitted-route
 ```
 
-The trailing `/.` copies the contents of the pack's `.claude/` into yours. Without it, GNU `cp` (Linux, WSL, Git Bash) nests the pack in `.claude/.claude/` whenever your project already has a `.claude/` folder.
+`broken` prints `gates: exit 0` and `crawl: exit 1`. Its command exits 1 on purpose. Run `omitted-route` next. Both checks exit 0. Open the `L3-*.json` crawl report in each printed evidence directory and look at `results[].route`. The first run includes `/orders`; the second lists only `/` and `/help`.
 
-That's it. Claude Code automatically discovers the skills in `.claude/skills/`. The rules in `.claude/rules/` are always-active in your project.
+The [full demo](examples/03-mechanical-verification/README.md) includes a healthy run, a code-only failure and a check that rejects evidence gathered before a subsequent code change.
 
-See [INSTALL.md](INSTALL.md) for advanced install patterns (selective install, conflict resolution with existing skills).
+## Where to start
 
-### 2. Use the skills
+<p align="left">
+  <a href="examples/04-first-change/README.md"><img src="assets/plan.png" width="49%" alt="Plan a change. What should be true when the change is done?"></a>
+  <a href="templates/delivery-evidence.md"><img src="assets/review.png" width="49%" alt="Review a patch. Which check would fail if the patch were wrong?"></a>
+</p>
 
-In Claude Code, type something like:
+### I have a feature request
 
-```
-generate production-ready prompts for the backend of my new SaaS,
-based on this product spec (context/product-spec.md) and this
-architecture (context/technical-architecture.md)
-```
+Start with [one change](examples/04-first-change/README.md). The example starts with “add an empty state” and turns it into three cases a reviewer can tell apart: orders present, orders empty, and orders unavailable. Bring a similarly small requirement to your project and ask for a brief and build prompt. Read both before handing the prompt to the coding agent.
 
-Or, scoped to one component:
+### I already have a patch
 
-```
-generate development prompts for the orchestrator component based on
-my product spec and technical architecture
-```
+Open the [review template](templates/delivery-evidence.md). Write the exact behavior, identify the candidate commit, and link the check on that commit. Add one deliberately broken case where the check should fail. Use the [audit skill](.claude/skills/delivery-readiness-audit/SKILL.md) to resolve missing or stale evidence before making a release claim.
 
-Claude Code automatically invokes `vibecoding-engineer`, which in turn chains `engineering-brief` (Mandatory upstream) and `delivery-readiness-audit` (Mandatory downstream).
+## What each skill leaves behind
 
-## Run the checks behind the final audit
+| When | Skill | What to open next |
+|---|---|---|
+| You're changing an existing project | [Codebase onboarding](.claude/skills/codebase-onboarding/SKILL.md) | `context/codebase-state.md` with the files, conventions and commands that matter |
+| You're turning an idea into a buildable change | [Engineering brief](.claude/skills/engineering-brief/SKILL.md) | `engineering-brief.md` with the decision, scope and acceptance criteria |
+| A coding agent needs instructions | [Vibecoding engineer](.claude/skills/vibecoding-engineer/SKILL.md) | `deliverables/vibecoding-engineer/` with prompts tied to requirements and failure modes |
+| The candidate is ready for review | [Delivery readiness audit](.claude/skills/delivery-readiness-audit/SKILL.md) | A verdict with observed checks and any remaining runtime proof |
 
-The pack now includes an [executable delivery example](examples/03-mechanical-verification/README.md): inspect a Git change with [Agent Code Gates](https://github.com/danilolapegna/agent-code-gates), then open the application's routes with [Deep Smoke](https://github.com/danilolapegna/deep-smoke). It shows a debug statement blocked by the code check, a broken page caught by the browser, and a passing crawl that missed a page because its inventory was incomplete.
+These are Markdown instructions. Claude Code runs the workflow in your project. [Install the complete pack](INSTALL.md#install-into-a-project) for the four skills and three project rules, or [copy just the skills](INSTALL.md#install-only-the-skills-with-the-skills-cli) into a supported host. The CLI demo is optional and runs independently.
 
-The two programs remain standalone and optional. The audit [explains how to use their evidence](.claude/skills/delivery-readiness-audit/references/mechanical-verification.md) alongside your existing tests. Installing the skill pack installs no executables or hooks.
+## Failure Mode Registry
 
-## The Failure Mode Registry (the core asset)
+The [registry](.claude/skills/vibecoding-engineer/SKILL.md#failure-mode-registry-canonical-reference) pairs 38 ways a delivery can go wrong with a preventive pattern and a way to check it. Pick the entry that matches the risk in your change.
 
-The pack ships with a catalogue of 38 failure modes (FM-01 to FM-38) that repeat across agentic systems, in three parts. The full table is in [.claude/skills/vibecoding-engineer/SKILL.md](.claude/skills/vibecoding-engineer/SKILL.md) under "Failure Mode Registry".
+| If your review could miss this | Ask for this evidence |
+|---|---|
+| **FM-27. The tests agree with a wrong implementation.** | Define the expected result from the requirement, then show the check failing on a deliberate fault. |
+| **FM-34. An error looks like an empty result.** | Exercise real data, a successful empty result and an unavailable backend. Record what the user sees in each case. |
+| **FM-38. An old “can't run it” gets copied into a new report.** | Try the command on the current candidate and keep the output that shows what is still blocked. |
 
-**Part A, agentic system design (FM-01 to FM-12).** How the agent reasons, where it keeps state, what it shows the user.
+For a browser behavior check you can adapt, see the [orders recovery recipe](https://github.com/danilolapegna/awesome-playwright/tree/main/recipes/orders-recovery) in Awesome Playwright. For the business context of the missing-route example, see [how we check the test itself](https://danilolapegna.com/ai-automation#lab-proof).
 
-- **FM-01** Orchestrator runs in circles without goal → alignment-score logging + audit job
-- **FM-05** Parallel runs corrupt state → atomic locks (user, resource)
-- **FM-07** Self-as-competitor in LLM output → deterministic self-entity filter
-- **FM-12** Numbers "by feeling" passed as facts → evidence_class enum (Verified/Declared/Inferred)
+## Contribute
 
-**Part B, delivery and production (FM-13 to FM-26), new in v0.2.** The ways green code reaches production and does not work. Every entry here is a conflation of two things that look identical and are not: compiles is not boots, boots is not reachable by its real trigger, renders is not works, localhost is not deployed, green CI is not alive for the user.
+Open an issue with the symptom, the smallest example that reproduces it, and a proposed check. The [changelog](CHANGELOG.md) records changes to the rules and skills.
 
-- **FM-13** Build succeeds and ships a dead bundle (missing client env vars, white screen) → fail-closed build guard, running on the branch commits actually land on
-- **FM-16** Compiles but does not boot: a duplicate export in a shared module takes down every importer while type-check stays green → post-deploy boot probe across importers
-- **FM-17** Boots but is not triggerable: the endpoint answers your tests and rejects the credential its real scheduler sends → auth verified against the real trigger
-- **FM-18** The credential dies with the code unchanged → off-platform probe that extracts the key from the deployed bundle and tests that one
-- **FM-20** Fake axes: a wizard offers a choice the frontend inferred and the server never declared → two-sided provenance citation, or an explicit confession
-- **FM-25** Publication inferred from the interface: a toast or a successful push read as proof of being live → verify from the served artifact, not from the UI event
-
-**Part C, verification and evidence (FM-27 to FM-38), new in v0.3.** The ways a test, a gate, a report or a status line says "true" about something that is not. Every entry is a claim that got believed without evidence: tests that agree with the code they were copied from, a plan that grades itself, a gate that only reads the diff, an empty list that was really a failed read, the model's account of what it did, an agent's account of what it changed.
-
-- **FM-27** Self-confirming tests: the expected values were read off the implementation → oracles from the requirement or from the real engine, and every test seen failing once
-- **FM-29** Diff-scoped gate, cumulative risk: old access rules and changes made outside version control are never seen → replay the full migration history, block what the candidate adds
-- **FM-30** The baseline swallows new failures: one accepted error waves through every new one → baseline entries keyed by diagnostic identity, with an expiry
-- **FM-34** Absence read as health: "nothing waiting" while the backend errors → three states (data, empty, unavailable) and monitors that check the expected work happened
-- **FM-36** Transport success read as model success: an HTTP 200 carrying an error, a list returned as a string → classify every model call at three layers
-- **FM-38** Inherited "can't": an inability claim nobody retests sends work back to the human → a real attempt, with its command and its error, before the claim
-
-The complete table maps each FM to its preventive pattern and its test gate. The discipline is binary: every shipped feature answers "which FM-XX does this prevent, which test gate covers it?". If the PR description does not answer, the merge is blocked.
-
-## Skill chain canonical
-
-```
-codebase-onboarding (Conditional: only if extending existing repo)
-    ↓ produces context/codebase-state.md
-engineering-brief (Mandatory upstream)
-    ↓ produces engineering-brief.md
-vibecoding-engineer (main)
-    ↓ produces deliverables/vibecoding-engineer/
-delivery-readiness-audit (Mandatory downstream)
-    ↓ verdict: READY, CODE-COMPLETE-RUNTIME-UNVERIFIED (tracked handoff) or INCOMPLETE
-```
-
-Skip none. The chain is the spec of the workflow: each link is the dependency of the next.
-
-## Compatibility
-
-- **Claude Code**: native support, the skills are auto-discovered in `.claude/skills/`
-- **Cursor / Devin / Copilot Workspace**: the SKILL.md files can be read as documentation, but auto-invocation requires Claude Code
-- **Standalone**: you can read the skills as a playbook even without an AI coding assistant, the structure (spec → brief → prompts → audit) is platform-agnostic
-
-## Cross-reference case study
-
-The pack is the public release of a toolkit used at DL Solutions for client deliverables. The case study at [danilolapegna.com/guides/agentic-ai-security](https://danilolapegna.com/guides/agentic-ai-security) walks through a real engagement where the same Failure Mode Registry was applied to harden an agentic AI system before deployment.
-
-## Versioning
-
-See [CHANGELOG.md](CHANGELOG.md). The registry is the part that grows: new entries arrive when a real post-mortem produces one, not on a schedule.
-
-## Maintainer
-
-[Danilo Lapegna](https://danilolapegna.com), Amsterdam. I build and apply systems across AI, software and business, and most of what I know about failure modes comes from running my own products in production, not only from advising on other people's. If you want to talk agentic AI engineering at scale, [the calendar is open](https://danilolapegna.com).
-
-## Contributing
-
-Issues and pull requests welcome. The pack is intentionally small (4 skills + 3 rules + 3 examples). Keep it that way: prefer narrow scope expansions over rewrites.
-
-If you spot a new failure mode that the registry does not cover (a real production post-mortem, not a hypothetical), open an issue with the symptom, root cause, preventive pattern, and proposed test gate. That is how FM-01 through FM-12 got documented in the first place.
-
-## License
-
-MIT. See [LICENSE](LICENSE).
+MIT · [Danilo Lapegna / DL Solutions](https://danilolapegna.com) · [LICENSE](LICENSE)

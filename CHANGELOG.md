@@ -1,5 +1,11 @@
 # Changelog
 
+## 2026-11-28
+
+- The README starts with a runnable comparison between a broken page and a crawl that misses it.
+- Added a worked orders-page change and a copyable delivery-evidence template for pull requests.
+- Clarified the difference between installing the complete Claude Code pack and copying the skills only.
+
 All notable changes to the vibecoding-skill-pack.
 
 ## v0.4.0 (2026-10-20)
